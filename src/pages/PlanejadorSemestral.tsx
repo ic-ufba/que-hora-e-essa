@@ -346,8 +346,10 @@ const PlanejadorSemestral = () => {
         continue;
       }
       
-      // Identifica cabeçalho da tabela
-      if (encontrouDisciplina && line.includes('Período/ Ano') && line.includes('Turma') && line.includes('Docente') && line.includes('Vgs Reservadas') && line.includes('Horários')) {
+      // Identifica cabeçalho da tabela (graduação ou pós-graduação)
+      const ehCabecalhoGrad = line.includes('Período/ Ano') && line.includes('Turma') && line.includes('Docente') && line.includes('Vgs Reservadas') && line.includes('Horários');
+      const ehCabecalhoPos = line.includes('Turmas') && line.includes('Período/Ano') && line.includes('Docentes') && line.includes('Horários');
+      if (encontrouDisciplina && (ehCabecalhoGrad || ehCabecalhoPos)) {
         currentDisciplina.push(line);
         encontrouCabecalho = true;
         continue;
@@ -355,8 +357,8 @@ const PlanejadorSemestral = () => {
       
       // Se encontrou uma disciplina e cabeçalho, coleta as linhas de dados até encontrar outra disciplina
       if (encontrouDisciplina && encontrouCabecalho) {
-        // Para quando encontrar outra disciplina
-        if (line.match(/^([A-Z]{3,4}\d{2,3}(?:\.\d+)?)\s*-\s*(.+)$/)) {
+        // Para quando encontrar outra disciplina (aceita código com '/' para pós-graduação)
+        if (line.match(/^((?:[A-Z]+\/)?[A-Z]{2,8}\d{1,4}(?:\.\d+)?)\s*-\s*(.+)$/)) {
           // Salva disciplina atual se tiver dados válidos
           if (currentDisciplina.length >= 3) {
             disciplinasEncontradas.push(currentDisciplina.join('\n'));
@@ -407,8 +409,8 @@ const PlanejadorSemestral = () => {
         continue;
       }
       
-      // Identifica início de uma disciplina (código - nome) - regex mais flexível
-      const disciplinaMatch = line.match(/^([A-Z]{3,8}\d{1,4}(?:\.\d+)?)\s*-\s*(.+)$/);
+      // Identifica início de uma disciplina (código - nome) - aceita pós-graduação (ex: PGCOMP/IC0004)
+      const disciplinaMatch = line.match(/^((?:[A-Z]+\/)?[A-Z]{2,8}\d{1,4}(?:\.\d+)?)\s*-\s*(.+)$/);
       if (disciplinaMatch) {
         // Se já temos uma disciplina sendo processada e válida, salva ela
         if (encontrouDisciplina && encontrouCabecalho && currentDisciplina.length >= 3) {
@@ -433,8 +435,8 @@ const PlanejadorSemestral = () => {
       
       // Se encontrou uma disciplina e cabeçalho, coleta as linhas de dados até encontrar outra disciplina
       if (encontrouDisciplina && encontrouCabecalho) {
-        // Para quando encontrar outra disciplina
-        if (line.match(/^([A-Z]{3,8}\d{1,4}(?:\.\d+)?)\s*-\s*(.+)$/)) {
+        // Para quando encontrar outra disciplina (aceita código com '/' para pós-graduação)
+        if (line.match(/^((?:[A-Z]+\/)?[A-Z]{2,8}\d{1,4}(?:\.\d+)?)\s*-\s*(.+)$/)) {
           // Salva disciplina atual se tiver dados válidos
           if (currentDisciplina.length >= 3) {
             disciplinasEncontradas.push(currentDisciplina.join('\n'));
@@ -460,9 +462,14 @@ const PlanejadorSemestral = () => {
       const disciplinaLine = currentDisciplina[0];
       const dataLine = currentDisciplina[1];
       
-      // Verifica se a linha de dados tem formato de turma (período, turma, docente, vagas, horários)
+      // Verifica se a linha de dados tem formato de turma (graduação ou pós-graduação)
       if (dataLine.match(/\d{4}\.\d\s+\w+\s+.*?\s+\d*\s+.*?\s*\(.*?\)/)) {
+        // Formato graduação
         const headerLine = "Período/ Ano\tTurma\tDocente\tVgs Reservadas\tHorários";
+        disciplinasEncontradas.push([disciplinaLine, headerLine, dataLine].join('\n'));
+      } else if (dataLine.match(/^Turma\s+\S+\s+\d{4}\.\d/)) {
+        // Formato pós-graduação
+        const headerLine = "Turmas\tPeríodo/Ano\tDocentes\tHorários";
         disciplinasEncontradas.push([disciplinaLine, headerLine, dataLine].join('\n'));
       }
     }
@@ -493,8 +500,8 @@ const PlanejadorSemestral = () => {
     for (const line of lines) {
       const trimmedLine = line.trim();
       
-      // Verifica se tem código de disciplina - regex mais flexível
-      if (trimmedLine.match(/^[A-Z]{3,8}\d{1,4}(?:\.\d+)?\s*-\s*.+/)) {
+      // Verifica se tem código de disciplina - aceita pós-graduação (ex: PGCOMP/IC0004)
+      if (trimmedLine.match(/^(?:[A-Z]+\/)?[A-Z]{2,8}\d{1,4}(?:\.\d+)?\s*-\s*.+/)) {
         temDisciplina = true;
       }
       
@@ -908,9 +915,16 @@ const PlanejadorSemestral = () => {
                         {showFormatoEsperado && (
                           <div className="text-xs md:text-sm text-blue-700 space-y-1 mt-3">
                             <div className="bg-white p-2 rounded border font-mono text-xs">
+                              <p className="text-blue-600 font-semibold mb-1 font-sans">Graduação:</p>
                               <div>MATA01 - GEOMETRIA ANALÍTICA</div>
                               <div>Período/ Ano Turma Docente Vgs Reservadas Horários</div>
                               <div>2025.2 03 JAIME LEONARDO ORJUELA CHAMORRO 5 24T34 (01/09/2025 - 10/01/2026)</div>
+                            </div>
+                            <div className="bg-white p-2 rounded border font-mono text-xs mt-2">
+                              <p className="text-blue-600 font-semibold mb-1 font-sans">Pós-Graduação:</p>
+                              <div>PGCOMP/IC0004 - ALGORITMOS E GRAFOS</div>
+                              <div>Turmas Período/Ano Docentes Horários</div>
+                              <div>Turma 01 2026.2 GEORGE MARCONI DE ARAUJO LIMA (45h) 5M345 (19/08/2026 - 19/12/2026)</div>
                             </div>
                             <p className="mt-2">
                               <button onClick={() => setShowTutorialModal(true)} className="text-blue-600 underline hover:text-blue-800">
@@ -2201,12 +2215,21 @@ const PlanejadorSemestral = () => {
               </div>
               
               <div className="space-y-3 pt-4 border-t">
-                <h4 className="font-semibold text-sm">Exemplo de dados copiados:</h4>
+                <h4 className="font-semibold text-sm">Exemplos de dados copiados:</h4>
                 <div className="bg-gray-50 p-3 rounded-lg border">
+                  <p className="text-xs text-gray-500 mb-1 font-semibold">Graduação:</p>
                   <div className="text-xs font-mono space-y-1">
                     <div className="font-semibold">MATA01 - GEOMETRIA ANALÍTICA</div>
                     <div>Período/ Ano	Turma	Docente	Vgs Reservadas	Horários</div>
                     <div>2025.2	03	JAIME LEONARDO ORJUELA CHAMORRO	5	24T34 (01/09/2025 - 10/01/2026)</div>
+                  </div>
+                </div>
+                <div className="bg-gray-50 p-3 rounded-lg border">
+                  <p className="text-xs text-gray-500 mb-1 font-semibold">Pós-Graduação:</p>
+                  <div className="text-xs font-mono space-y-1">
+                    <div className="font-semibold">PGCOMP/IC0004 - ALGORITMOS E GRAFOS</div>
+                    <div>Turmas	Período/Ano	Docentes	Horários</div>
+                    <div>Turma 01	2026.2	GEORGE MARCONI DE ARAUJO LIMA (45h)	5M345 (19/08/2026 - 19/12/2026)</div>
                   </div>
                 </div>
               </div>

@@ -57,6 +57,18 @@ const HORARIOS_UFBA: { [key: string]: { inicio: string, fim: string } } = {
   'N4': { inicio: '21:15', fim: '22:10' }
 };
 
+// Função auxiliar para limpar nome(s) de docente(s) de pós-graduação
+// Remove carga horária (Xh) e normaliza separadores
+function limparDocentes(docente: string): string {
+  return docente
+    .replace(/\(\d+h\)/gi, '')
+    .replace(/\s+e\s+/g, ', ')
+    .replace(/,\s*,/g, ',')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/,\s*$/, '');
+}
+
 export function parseSigaaText(text: string): Turma[] {
   const lines = text.split('\n').filter(line => line.trim() !== '');
   const turmas: Turma[] = [];
@@ -79,15 +91,49 @@ export function parseSigaaText(text: string): Turma[] {
       continue;
     }
     
-    // Pula linha de cabeçalho
-    if (line.includes('Período/ Ano') && line.includes('Turma') && line.includes('Docente')) {
+    // Pula linha de cabeçalho (graduação ou pós-graduação)
+    if ((line.includes('Período/ Ano') && line.includes('Turma') && line.includes('Docente')) ||
+        (line.includes('Turmas') && line.includes('Período/Ano') && line.includes('Docentes'))) {
       continue;
     }
     
     // Parseia dados da turma apenas se temos uma disciplina sendo processada
     if (currentDisciplina) {
-      // Regex para capturar os dados da turma
-    const turmaMatch = line.match(/^(\d{4}\.\d)\s+(\w+)\s+(.*?)\s+(\d*)\s+(.+?)\s+\((.+?)\)$/);
+      // --- Tenta formato PÓS-GRADUAÇÃO primeiro ---
+      // Formato: Turma XX  2026.2  DOCENTE(s) (Xh)  HORÁRIO (datas?)
+      const posGradMatch = line.match(/^Turma\s+(\S+)\s+(\d{4}\.\d)\s+(.+?)\s+(\d+[MTN]\d+(?:\s+\d+[MTN]\d+)*)(?:\s+\((.+?)\))?$/);
+      if (posGradMatch) {
+        const turma = posGradMatch[1] || '(Sem informação)';
+        const periodo = posGradMatch[2];
+        const docenteRaw = posGradMatch[3];
+        const horariosStr = posGradMatch[4];
+        const datas = posGradMatch[5] || '';
+        const docente = limparDocentes(docenteRaw) || '(Sem informação)';
+        let dataInicio = '(Sem informação)';
+        let dataFim = '(Sem informação)';
+        if (datas) {
+          const [di, df] = datas.split(' - ');
+          dataInicio = di || '(Sem informação)';
+          dataFim = df || '(Sem informação)';
+        }
+
+        turmas.push({
+          codigo: currentDisciplina.codigo,
+          nome: currentDisciplina.nome,
+          periodo,
+          turma,
+          docente,
+          vagas: 0,
+          horarios: horariosStr || '(Sem informação)',
+          dataInicio,
+          dataFim
+        });
+        continue;
+      }
+
+      // --- Formato GRADUAÇÃO ---
+      // Formato: 2026.2  03  DOCENTE  30  24T34 (datas)
+      const turmaMatch = line.match(/^(\d{4}\.\d)\s+(\w+)\s+(.*?)\s+(\d*)\s+(.+?)\s+\((.+?)\)$/);
       if (turmaMatch) {
         const periodo = turmaMatch[1];
         let turma = turmaMatch[2];
@@ -120,9 +166,45 @@ export function parseSigaaText(text: string): Turma[] {
         }
       } else {
         // Fallback: tentar parsing manual se o regex não funcionar
-        // 1. Tenta split por tabulação (SIGAA padrão)
         const tabParts = rawLine.split('\t');
-        if (tabParts.length >= 5) {
+
+        // 1. Tenta split por tabulação — formato PÓS-GRADUAÇÃO (4 colunas)
+        // Turma XX \t 2026.2 \t DOCENTE(s) (Xh) \t HORÁRIO (datas?)
+        if (tabParts.length === 4 && tabParts[0].trim().match(/^Turma\s+/i)) {
+          const turma = tabParts[0].trim().replace(/^Turma\s+/i, '') || '(Sem informação)';
+          const periodo = tabParts[1].trim();
+          const docenteRaw = tabParts[2].trim();
+          const horariosRaw = tabParts[3].trim();
+          const docente = limparDocentes(docenteRaw) || '(Sem informação)';
+          let horarios = '(Sem informação)';
+          let dataInicio = '(Sem informação)';
+          let dataFim = '(Sem informação)';
+          // Tenta extrair horário e datas opcionais
+          const horariosComDatas = horariosRaw.match(/^(.+?)\s*\((.+?)\)$/);
+          if (horariosComDatas) {
+            horarios = horariosComDatas[1].trim();
+            const datasSplit = horariosComDatas[2].split(' - ');
+            dataInicio = datasSplit[0] || '(Sem informação)';
+            dataFim = datasSplit[1] || '(Sem informação)';
+          } else if (horariosRaw.match(/\d+[MTN]\d+/)) {
+            // Horário sem datas (ex: 3M3456)
+            horarios = horariosRaw;
+          }
+          if (currentDisciplina && horarios.match(/\d+[MTN]\d+/)) {
+            turmas.push({
+              codigo: currentDisciplina.codigo,
+              nome: currentDisciplina.nome,
+              periodo: periodo || '(Sem informação)',
+              turma,
+              docente,
+              vagas: 0,
+              horarios,
+              dataInicio,
+              dataFim
+            });
+          }
+        // 2. Tenta split por tabulação — formato GRADUAÇÃO (5+ colunas)
+        } else if (tabParts.length >= 5) {
           const periodo = tabParts[0].trim();
           const turma = tabParts[1].trim() || '(Sem informação)';
           const docente = tabParts[2].trim() || '(Sem informação)';
@@ -151,7 +233,7 @@ export function parseSigaaText(text: string): Turma[] {
               dataInicio,
               dataFim
             });
-    }
+          }
         } else {
           // Fallback antigo (split por espaço)
           const parts = line.split(/\s+/);
