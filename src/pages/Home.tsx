@@ -461,7 +461,7 @@ const Home = () => {
                 <div className="flex items-start gap-3">
                   <div className="w-6 h-6 bg-primary text-primary-foreground rounded-full flex items-center justify-center text-sm font-bold flex-shrink-0">2</div>
                   <div>
-                    <p className="font-medium text-sm">No menu lateral, clique em <strong>Graduação</strong></p>
+                    <p className="font-medium text-sm">No menu lateral, clique em <strong>Graduação</strong> ou <strong>Pós-Graduação</strong></p>
                   </div>
                 </div>
                 <div className="flex items-start gap-3">
@@ -509,12 +509,21 @@ const Home = () => {
               </div>
               
               <div className="space-y-3 pt-4 border-t">
-                <h4 className="font-semibold text-sm">Exemplo de dados copiados:</h4>
+                <h4 className="font-semibold text-sm">Exemplos de dados copiados:</h4>
                 <div className="bg-gray-50 p-3 rounded-lg border">
+                  <p className="text-xs text-gray-500 mb-1 font-semibold">Graduação:</p>
                   <div className="text-xs font-mono space-y-1">
                     <div className="font-semibold">MATA01 - GEOMETRIA ANALÍTICA</div>
                     <div>Período/ Ano	Turma	Docente	Vgs Reservadas	Horários</div>
                     <div>2025.2	03	JAIME LEONARDO ORJUELA CHAMORRO	5	24T34 (01/09/2025 - 10/01/2026)</div>
+                  </div>
+                </div>
+                <div className="bg-gray-50 p-3 rounded-lg border">
+                  <p className="text-xs text-gray-500 mb-1 font-semibold">Pós-Graduação:</p>
+                  <div className="text-xs font-mono space-y-1">
+                    <div className="font-semibold">PGCOMP/IC0004 - ALGORITMOS E GRAFOS</div>
+                    <div>Turmas	Período/Ano	Docentes	Horários</div>
+                    <div>Turma 01	2026.2	GEORGE MARCONI DE ARAUJO LIMA (45h)	5M345 (19/08/2026 - 19/12/2026)</div>
                   </div>
                 </div>
               </div>
